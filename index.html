@@ -561,11 +561,6 @@
     <a-scene environment-director="time: 20; weather: clear" renderer="antialias: true; colorManagement: true; exposure: 1.2; toneMapping: ACESFilmic;">
         
         <a-assets>
-            <a-asset-item id="oak-tree" src="models/OakTree.gltf"></a-asset-item>
-            <a-asset-item id="pine-tree" src="models/PineTree.gltf"></a-asset-item>
-            <a-asset-item id="elm-tree" src="models/ElmTree.gltf"></a-asset-item>
-            <a-asset-item id="pagoda" src="models/pagoda.glb"></a-asset-item>
-            <a-asset-item id="water" src="models/water.glb"></a-asset-item>
             <a-asset-item id="villa-interior" src="models/home.glb"></a-asset-item>
         </a-assets>
 
@@ -587,9 +582,9 @@
         <a-entity id="rain-entity" realistic-rain="active: false"></a-entity>
         <a-entity class="night-only" milky-way rotation="30 45 20" animation="property: rotation; to: 30 405 20; dur: 350000; loop: true; easing: linear"></a-entity>
 
-        <a-plane id="ground-plane" position="0 -1.0 0" rotation="-90 0 0" width="200" height="200" color="#2E7D32" roughness="1" shadow="receive: true"></a-plane>
+        <a-plane id="ground-plane" position="0 -1.0 0" rotation="-90 0 0" width="200" height="200" src="https://cdn.pixabay.com/photo/2015/05/15/14/46/grass-768842_1280.jpg" repeat="20 20" roughness="1" shadow="receive: true"></a-plane>
 
-        <a-entity id="home-model" gltf-model="#villa-interior" position="-35.20827 2 -33.74927" scale="3 3 3" rotation="0 0 0"></a-entity>
+        <a-entity id="home-model" gltf-model="models/home.glb" position="-61.68378 0.14187 -44.10835" scale="5 3 5" rotation=""></a-entity>
         
         <a-entity class="night-only">
             <a-entity light="type: point; color: #FFD700; intensity: 0.6; distance: 20;" position="-35.20827 6 -33.74927;"></a-entity>
@@ -603,10 +598,6 @@
             <a-entity firefly-swarm="count: 15; spread: 8; color: #ADFF2F" position="-35.20827 2 -33.74927"></a-entity>
         </a-entity>
 
-        <a-entity gltf-model="#oak-tree" position="40 0 62.82222" scale="2 2 2" shadow="cast: true"></a-entity>
-        <a-entity gltf-model="#pine-tree" position="-45 0 35" scale="1.8 1.8 1.8" shadow="cast: true"></a-entity>
-        <a-entity gltf-model="#oak-tree" position="45 0 -40" scale="1.9 1.9 1.9" shadow="cast: true"></a-entity>
-        <a-entity gltf-model="#elm-tree" position="55 0 30" scale="2.1 2.1 2.1" shadow="cast: true"></a-entity>
 
         <a-entity position="8 0 18">
             <a-cylinder color="#3b2b1a" radius="0.3" height="1.5" position="0 0.75 0" shadow="cast: true"></a-cylinder>
