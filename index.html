@@ -100,7 +100,7 @@
                     side: THREE.BackSide, depthWrite: false
                 });
 
-                const geometry = new THREE.SphereGeometry(400, 32, 15);
+                const geometry = new THREE.SphereGeometry(300, 24, 12);
                 this.mesh = new THREE.Mesh(geometry, this.material);
                 this.el.setObject3D('mesh', this.mesh);
             },
@@ -572,11 +572,11 @@
         <a-entity id="lightning-strike" light="type: directional; intensity: 0; color: #ccffff; castShadow: false" position="10 20 -10"></a-entity>
         
         <a-entity id="sun-rig">
-            <a-sphere radius="4" material="color: #ffffff;"></a-sphere>
+            <a-sphere radius="6" material="color: #ffffff;"></a-sphere>
             <a-entity id="sun-light" light="type: directional; intensity: 1.8; color: #ffffff; castShadow: true; shadowMapHeight: 1024; shadowMapWidth: 1024; shadowCameraLeft: -30; shadowCameraRight: 30; shadowCameraBottom: -30; shadowCameraTop: 30; target: #pool-pyramid"></a-entity>
         </a-entity>
         <a-entity id="moon-rig">
-            <a-sphere radius="4" src="https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/moon_1024.jpg" material="roughness: 1.0"></a-sphere>
+            <a-sphere radius="6" src="https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/moon_1024.jpg" material="roughness: 1.0"></a-sphere>
             <a-entity id="moon-light" light="type: directional; intensity: 0; color: #99c2ff; castShadow: true; shadowMapHeight: 1024; shadowMapWidth: 1024; shadowCameraLeft: -30; shadowCameraRight: 30; shadowCameraBottom: -30; shadowCameraTop: 30; target: #pool-pyramid"></a-entity>
         </a-entity>
 
@@ -590,6 +590,9 @@
         <!-- Maple Trees by House -->
         <a-entity gltf-model="#maple-tree" position="-55.68378 0.14187 -40.10835" scale="2 2 2" shadow="cast: true"></a-entity>
         <a-entity gltf-model="#maple-tree" position="-67.68378 0.14187 -48.10835" scale="2.2 2.2 2.2" shadow="cast: true"></a-entity>
+        
+        <!-- Additional Maple Tree -->
+        <a-entity gltf-model="#maple-tree" position="47.81557 0.142 -39.99024" scale="2.2 2.2 2.2" shadow="cast: true"></a-entity>
         
         <a-entity class="night-only">
             <a-entity light="type: point; color: #FFD700; intensity: 0.6; distance: 20;" position="-35.20827 6 -33.74927;"></a-entity>
