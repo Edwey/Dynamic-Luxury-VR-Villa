@@ -1,5 +1,9 @@
 # Photorealistic Dynamic VR Villa - Technical Documentation
 
+**Author:** Armah-Mensah Nana Kwame Edwey  
+**Index Number:** FCM.41.020.028.24  
+**Development Period:** April 2026  
+
 ## Project Overview
 The Photorealistic Dynamic VR Villa is an immersive A-Frame WebVR experience featuring a luxury villa with dynamic weather systems, procedural sky rendering, and an advanced time control interface. The project demonstrates advanced WebVR capabilities with optimized performance for both desktop and mobile platforms.
 
@@ -135,5 +139,4 @@ The modular architecture and component-based design provide a solid foundation f
 ---
 
 *Project Repository: https://github.com/Edwey/Examination*  
-*Live Demo: https://edwey.github.io/Examination/*  
-*Development Period: April 2026*
+*Live Demo: https://edwey.github.io/Examination/*
