@@ -100,7 +100,7 @@
                     side: THREE.BackSide, depthWrite: false
                 });
 
-                const geometry = new THREE.SphereGeometry(300, 24, 12);
+                const geometry = new THREE.SphereGeometry(250, 16, 8);
                 this.mesh = new THREE.Mesh(geometry, this.material);
                 this.el.setObject3D('mesh', this.mesh);
             },
@@ -109,7 +109,105 @@
             }
         });
 
-        // OPTIMIZED MILKY WAY
+        // 🚀 PROGRESSIVE MODEL LOADING SYSTEM
+        AFRAME.registerComponent('progressive-model', {
+            schema: { 
+                src: {type: 'string'}, 
+                lowQualitySrc: {type: 'string'},
+                position: {type: 'vec3'}, 
+                scale: {type: 'vec3'},
+                rotation: {type: 'vec3'}
+            },
+            init: function() {
+                this.loaded = false;
+                this.highQualityLoaded = false;
+                
+                // Load low quality model immediately
+                if (this.data.lowQualitySrc) {
+                    this.loadLowQuality();
+                } else {
+                    this.loadHighQuality();
+                }
+            },
+            
+            loadLowQuality: function() {
+                const lowModel = document.createElement('a-entity');
+                lowModel.setAttribute('gltf-model', this.data.lowQualitySrc);
+                lowModel.setAttribute('position', this.data.position);
+                lowModel.setAttribute('scale', this.data.scale);
+                lowModel.setAttribute('rotation', this.data.rotation);
+                lowModel.setAttribute('shadow', 'cast: true');
+                this.el.appendChild(lowModel);
+                
+                // Load high quality after 2 seconds
+                setTimeout(() => this.loadHighQuality(), 2000);
+            },
+            
+            loadHighQuality: function() {
+                if (this.highQualityLoaded) return;
+                this.highQualityLoaded = true;
+                
+                const highModel = document.createElement('a-entity');
+                highModel.setAttribute('gltf-model', this.data.src);
+                highModel.setAttribute('position', this.data.position);
+                highModel.setAttribute('scale', this.data.scale);
+                highModel.setAttribute('rotation', this.data.rotation);
+                highModel.setAttribute('shadow', 'cast: true');
+                
+                // Replace low quality with high quality
+                if (this.el.firstChild) {
+                    this.el.firstChild.remove();
+                }
+                this.el.appendChild(highModel);
+                this.loaded = true;
+            }
+        });
+
+        // 🎯 INSTANCED TREES FOR PERFORMANCE
+        AFRAME.registerComponent('instanced-trees', {
+            schema: { 
+                modelSrc: {type: 'string'},
+                positions: {type: 'array'},
+                scales: {type: 'array'}
+            },
+            init: function() {
+                this.loadTrees();
+            },
+            
+            loadTrees: function() {
+                this.data.positions.forEach((pos, i) => {
+                    const tree = document.createElement('a-entity');
+                    tree.setAttribute('gltf-model', this.data.modelSrc);
+                    tree.setAttribute('position', pos);
+                    tree.setAttribute('scale', this.data.scales[i] || '2 2 2');
+                    tree.setAttribute('shadow', 'cast: true');
+                    this.el.appendChild(tree);
+                });
+            }
+        });
+
+        // ⚡ SHADOW OPTIMIZATION
+        AFRAME.registerComponent('adaptive-shadow', {
+            init: function() {
+                // Reduce shadow quality for mobile
+                if (isMobile) {
+                    const shadowCamera = this.el.getObject3D('light')?.shadow?.camera;
+                    if (shadowCamera) {
+                        shadowCamera.left = -15; shadowCamera.right = 15;
+                        shadowCamera.top = 15; shadowCamera.bottom = -15;
+                    }
+                }
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Apply adaptive shadows to all lights
+            setTimeout(() => {
+                document.querySelectorAll('[light]').forEach(light => {
+                    light.setAttribute('adaptive-shadow', '');
+                });
+            }, 1000);
+        });
         AFRAME.registerComponent('milky-way', {
             init: function () {
                 const starCount = isMobile ? 150 : 300;
@@ -330,8 +428,8 @@
                 const sunAngle = ((t - 6) / 24) * Math.PI * 2; const moonAngle = ((t - 18) / 24) * Math.PI * 2;
                 const sunY = Math.sin(sunAngle) * radius;
                 
-                this.sun.setAttribute('position', `${-Math.cos(sunAngle)*radius} ${sunY} -40`);
-                this.moon.setAttribute('position', `${-Math.cos(moonAngle)*radius} ${Math.sin(moonAngle)*radius} -40`);
+                this.sun.setAttribute('position', `${-Math.cos(sunAngle)*radius} ${sunY + 20} -60`);
+                this.moon.setAttribute('position', `${-Math.cos(moonAngle)*radius} ${Math.sin(moonAngle)*radius + 20} -60`);
 
                 const sunL = this.sunLight.getObject3D('light');
                 const moonL = this.moonLight.getObject3D('light');
@@ -585,14 +683,10 @@
 
         <a-plane id="ground-plane" position="0 -1.0 0" rotation="-90 0 0" width="200" height="200" src="https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/terrain/grasslight-big.jpg" repeat="20 20" material="roughness: 1" shadow="receive: true"></a-plane>
 
-        <a-entity id="home-model" gltf-model="#villa-interior" position="-61.68378 0.14187 -44.10835" scale="5 3 5" rotation=""></a-entity>
+        <a-entity id="home-model" progressive-model="src: #villa-interior; position: -61.68378 0.14187 -44.10835; scale: 5 3 5; rotation: 0 0 0"></a-entity>
         
-        <!-- Maple Trees by House -->
-        <a-entity gltf-model="#maple-tree" position="-55.68378 0.14187 -40.10835" scale="2 2 2" shadow="cast: true"></a-entity>
-        <a-entity gltf-model="#maple-tree" position="-67.68378 0.14187 -48.10835" scale="2.2 2.2 2.2" shadow="cast: true"></a-entity>
-        
-        <!-- Additional Maple Tree -->
-        <a-entity gltf-model="#maple-tree" position="47.81557 0.142 -39.99024" scale="2.2 2.2 2.2" shadow="cast: true"></a-entity>
+        <!-- Optimized Maple Trees -->
+        <a-entity instanced-trees="modelSrc: #maple-tree; positions: [-55.68378 0.14187 -40.10835, -67.68378 0.14187 -48.10835, 47.81557 0.142 -39.99024]; scales: [2 2 2, 2.2 2.2 2.2, 2.2 2.2 2.2]"></a-entity>
         
         <a-entity class="night-only">
             <a-entity light="type: point; color: #FFD700; intensity: 0.6; distance: 20;" position="-35.20827 6 -33.74927;"></a-entity>
