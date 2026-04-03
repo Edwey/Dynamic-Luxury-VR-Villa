@@ -2,10 +2,9 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Dynamic Luxury VR Villa</title>
-    <meta name="description" content="Luxury VR Villa Experience with Dynamic Weather">
+    <title>Photorealistic Dynamic VR Villa</title>
+    <meta name="description" content="Luxury VR Villa Experience with Procedural Sky">
     
-    <!-- A-Frame Library -->
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     
     <style>
@@ -43,9 +42,72 @@
         .weather-select { width: 100%; padding: 10px; background: rgba(0,0,0,0.6); color: white; border: 1px solid #00f7ff; border-radius: 5px; cursor: pointer; outline: none; font-size: 15px; }
     </style>
 
-    <!-- CORE PERFORMANCE SCRIPTS -->
+    <!-- CORE PERFORMANCE SCRIPTS & SHADERS -->
     <script>
         const isMobile = window.matchMedia('(max-device-width: 768px)').matches;
+
+        // 🌟 NEW: PHOTOREALISTIC PROCEDURAL SKY SHADER
+        AFRAME.registerComponent('dynamic-sky', {
+            init: function() {
+                const textureLoader = new THREE.TextureLoader();
+                // Famous three.js cloud noise texture
+                const cloudTex = textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/lava/cloud.png');
+                cloudTex.wrapS = cloudTex.wrapT = THREE.RepeatWrapping;
+
+                this.material = new THREE.ShaderMaterial({
+                    uniforms: {
+                        topColor: { value: new THREE.Color(0x1e60d0) },
+                        bottomColor: { value: new THREE.Color(0x87ceeb) },
+                        cloudColor: { value: new THREE.Color(0xffffff) },
+                        cloudDensity: { value: 0.35 },
+                        noiseMap: { value: cloudTex },
+                        time: { value: 0 }
+                    },
+                    vertexShader: `
+                        varying vec2 vUv; varying vec3 vWorldPosition;
+                        void main() {
+                            vUv = uv;
+                            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                            vWorldPosition = worldPosition.xyz;
+                            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                        }
+                    `,
+                    fragmentShader: `
+                        uniform vec3 topColor; uniform vec3 bottomColor; uniform vec3 cloudColor;
+                        uniform float cloudDensity; uniform sampler2D noiseMap; uniform float time;
+                        varying vec2 vUv; varying vec3 vWorldPosition;
+
+                        void main() {
+                            // Vertical Gradient
+                            float h = normalize(vWorldPosition).y;
+                            float skyMix = smoothstep(-0.1, 0.6, h);
+                            vec3 sky = mix(bottomColor, topColor, skyMix);
+
+                            // Scrolling Volumetric Clouds
+                            vec2 cloudUV1 = vUv * 3.0 + vec2(time * 0.005, 0.0);
+                            vec2 cloudUV2 = vUv * 5.0 + vec2(time * 0.008, time * 0.003);
+                            float n1 = texture2D(noiseMap, cloudUV1).r;
+                            float n2 = texture2D(noiseMap, cloudUV2).r;
+                            float noise = (n1 + n2) * 0.5;
+
+                            float clouds = smoothstep(1.0 - cloudDensity, 1.2 - cloudDensity, noise);
+                            clouds *= smoothstep(-0.05, 0.2, h); // Soft fade at horizon
+
+                            vec3 finalColor = mix(sky, cloudColor, clouds * 0.9);
+                            gl_FragColor = vec4(finalColor, 1.0);
+                        }
+                    `,
+                    side: THREE.BackSide, depthWrite: false
+                });
+
+                const geometry = new THREE.SphereGeometry(400, 32, 15);
+                this.mesh = new THREE.Mesh(geometry, this.material);
+                this.el.setObject3D('mesh', this.mesh);
+            },
+            tick: function(t) {
+                if(this.material) this.material.uniforms.time.value = t / 1000;
+            }
+        });
 
         // OPTIMIZED MILKY WAY
         AFRAME.registerComponent('milky-way', {
@@ -54,7 +116,7 @@
                 const geometry = new THREE.BufferGeometry();
                 const positions = new Float32Array(starCount * 3);
                 for (let i = 0; i < starCount; i++) {
-                    const r = 180 + Math.random() * 20;
+                    const r = 200 + Math.random() * 20; // Placed behind the clouds
                     const u = Math.random(); const v = Math.random(); let theta, phi;
                     if (Math.random() > 0.3) { theta = u * Math.PI * 2; phi = Math.PI / 2 + (v - 0.5) * 0.5; } 
                     else { theta = u * Math.PI * 2; phi = Math.acos(2 * v - 1); }
@@ -112,7 +174,7 @@
             }
         });
 
-        // OPTIMIZED RAIN 
+        // OPTIMIZED RAIN
         AFRAME.registerComponent('realistic-rain', {
             schema: { active: {default: false} },
             init: function() {
@@ -144,19 +206,15 @@
             }
         });
 
-        // EXTREME OPTIMIZATION: RAW THREE.JS FRONDS
+        // OPTIMIZED TREES, LIGHTS, AND FIREFLIES (Merged exactly as before)
         AFRAME.registerComponent('botanical-frond', {
             schema: { length: {type: 'number', default: 5.5}, leaflets: {type: 'number', default: 50}, droop: {type: 'number', default: 1.8}, isDead: {type: 'boolean', default: false} },
             init: function () {
-                const data = this.data; 
-                const rachisSegments = isMobile ? 4 : 8;
-                const leafletCount = isMobile ? 15 : data.leaflets; 
-                
+                const data = this.data; const rachisSegments = isMobile ? 4 : 8; const leafletCount = isMobile ? 15 : data.leaflets; 
                 const group = new THREE.Group();
                 const stemMat = new THREE.MeshStandardMaterial({color: data.isDead ? 0x6b4423 : 0x7CB342, roughness: 0.9});
                 const leafMat = new THREE.MeshStandardMaterial({color: data.isDead ? 0x8b6508 : 0x2E7D32, roughness: 0.5, side: THREE.DoubleSide});
-                const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 5); 
-                const planeGeo = new THREE.PlaneGeometry(1, 1);
+                const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 5); const planeGeo = new THREE.PlaneGeometry(1, 1);
 
                 function getRachisPos(t) { return { y: t * data.length, z: -Math.pow(t, 2) * data.droop }; }
                 
@@ -165,29 +223,21 @@
                     const radius = 0.06 * (1 - t * 0.85); const height = (data.length / rachisSegments) + 0.1;
                     const stem = new THREE.Mesh(cylGeo, stemMat);
                     stem.scale.set(radius, height, radius); stem.position.set(0, pos.y, pos.z);
-                    stem.rotation.x = Math.atan(-2 * data.droop * t); stem.castShadow = true;
-                    group.add(stem);
+                    stem.rotation.x = Math.atan(-2 * data.droop * t); stem.castShadow = true; group.add(stem);
                 }
-
                 for (let i = 0; i < leafletCount; i++) {
                     const t = i / (leafletCount - 1); if (t < 0.05) continue; 
-                    const pos = getRachisPos(t); 
-                    const leafletLength = Math.sin(t * Math.PI) * (data.isDead ? 0.8 : 1.3); 
-                    const leafletWidth = (0.04 + Math.sin(t * Math.PI) * 0.03); 
-                    const rachisRadius = 0.06 * (1 - t * 0.85);
-                    
+                    const pos = getRachisPos(t); const leafletLength = Math.sin(t * Math.PI) * (data.isDead ? 0.8 : 1.3); 
+                    const leafletWidth = (0.04 + Math.sin(t * Math.PI) * 0.03); const rachisRadius = 0.06 * (1 - t * 0.85);
                     [-1, 1].forEach(side => {
                         for (let j = 0; j < 2; j++) {
-                            const leaf = new THREE.Mesh(planeGeo, leafMat);
-                            leaf.scale.set(leafletLength, leafletWidth / 2, 1);
+                            const leaf = new THREE.Mesh(planeGeo, leafMat); leaf.scale.set(leafletLength, leafletWidth / 2, 1);
                             leaf.position.set(rachisRadius * side + (leafletLength / 2) * side, pos.y, pos.z);
                             leaf.rotation.set((side * (10 + (1-t) * 20)) * (Math.PI/180), side * 35 * (Math.PI/180), (j === 0 ? 15 : -15) * (Math.PI/180));
-                            leaf.castShadow = true;
-                            group.add(leaf);
+                            leaf.castShadow = true; group.add(leaf);
                         }
                     });
                 }
-                
                 this.el.setObject3D('mesh', group);
                 if (!data.isDead) {
                     const startRot = this.el.getAttribute('rotation') || {x:0, y:0, z:0};
@@ -196,15 +246,11 @@
             }
         });
 
-        // OPTIMIZED GPU FIREFLIES
         AFRAME.registerComponent('firefly-swarm', {
             schema: { count: {default: 30}, spread: {default: 8}, color: {default: '#ADFF2F'} },
             init: function() {
-                this.count = isMobile ? 12 : this.data.count;
-                const geom = new THREE.BufferGeometry();
-                this.pos = new Float32Array(this.count * 3);
-                this.origins = new Float32Array(this.count * 3);
-                this.offsets = new Float32Array(this.count);
+                this.count = isMobile ? 12 : this.data.count; const geom = new THREE.BufferGeometry();
+                this.pos = new Float32Array(this.count * 3); this.origins = new Float32Array(this.count * 3); this.offsets = new Float32Array(this.count);
                 for(let i=0; i<this.count; i++) {
                     let x = (Math.random() - 0.5) * this.data.spread; let y = Math.random() * 3 + 0.5; let z = (Math.random() - 0.5) * this.data.spread;
                     this.pos[i*3]=x; this.pos[i*3+1]=y; this.pos[i*3+2]=z;
@@ -213,8 +259,7 @@
                 }
                 geom.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
                 const mat = new THREE.PointsMaterial({color: new THREE.Color(this.data.color), size: 0.1, transparent: true, blending: THREE.AdditiveBlending});
-                this.mesh = new THREE.Points(geom, mat);
-                this.el.setObject3D('mesh', this.mesh);
+                this.mesh = new THREE.Points(geom, mat); this.el.setObject3D('mesh', this.mesh);
             },
             tick: function(time) {
                 if(!this.el.getAttribute('visible')) return;
@@ -228,12 +273,10 @@
             }
         });
 
-        // OPTIMIZED STRING LIGHTS
         AFRAME.registerComponent('string-lights', {
             schema: { radius: {default: 0.15}, height: {default: 4}, count: {default: 25}, color: {default: '#FFD700'} },
             init: function() {
-                const geom = new THREE.BufferGeometry();
-                const pos = new Float32Array(this.data.count * 3);
+                const geom = new THREE.BufferGeometry(); const pos = new Float32Array(this.data.count * 3);
                 for(let i=0; i<this.data.count; i++) {
                     let t = i / (this.data.count - 1); let y = (t * this.data.height) - (this.data.height/2);
                     let angle = t * Math.PI * 8; let x = Math.cos(angle) * this.data.radius; let z = Math.sin(angle) * this.data.radius;
@@ -241,28 +284,28 @@
                 }
                 geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
                 const mat = new THREE.PointsMaterial({color: new THREE.Color(this.data.color), size: 0.15, transparent: true, blending: THREE.AdditiveBlending});
-                this.mesh = new THREE.Points(geom, mat);
-                this.el.setObject3D('mesh', this.mesh);
+                this.mesh = new THREE.Points(geom, mat); this.el.setObject3D('mesh', this.mesh);
             }
         });
 
-        // ENVIRONMENT DIRECTOR
+        // 🌟 UPDATED ENVIRONMENT DIRECTOR (CONTROLS THE PHOTOREALISTIC SKY SHADER)
         AFRAME.registerComponent('environment-director', {
             schema: { time: {type: 'number', default: 20}, weather: {type: 'string', default: 'clear'} },
             init: function() {
-                this.scene = document.querySelector('a-scene'); this.sky = document.querySelector('a-sky');
+                this.scene = document.querySelector('a-scene'); this.dynamicSky = document.getElementById('dynamic-sky');
                 this.water = document.getElementById('water-surface'); this.ambientLight = document.getElementById('ambient-light');
                 this.sun = document.getElementById('sun-rig'); this.sunLight = document.getElementById('sun-light');
                 this.moon = document.getElementById('moon-rig'); this.moonLight = document.getElementById('moon-light');
                 this.rain = document.getElementById('rain-entity'); this.lightning = document.getElementById('lightning-strike');
                 this.nightElements = document.querySelectorAll('.night-only');
 
+                // Photorealistic Color Palettes for the Procedural Sky & Atmosphere
                 this.phases =[
-                    { t: 0,  sky: 0x02040B, water: 0x02182b, amb: 0x162544, sunCol: 0xffffff },
-                    { t: 6,  sky: 0xff6b3b, water: 0x06425e, amb: 0xff8855, sunCol: 0xff5500 },
-                    { t: 12, sky: 0x4aaee6, water: 0x0b8dbd, amb: 0xffffff, sunCol: 0xffffff },
-                    { t: 18, sky: 0x962b4c, water: 0x06425e, amb: 0xff5533, sunCol: 0xff2200 },
-                    { t: 24, sky: 0x02040B, water: 0x02182b, amb: 0x162544, sunCol: 0xffffff }
+                    { t: 0,  skyTop: 0x02040B, skyBot: 0x0a1835, cloud: 0x112233, water: 0x02182b, amb: 0x162544, sunCol: 0xffffff }, // Midnight
+                    { t: 6,  skyTop: 0x2a4b7c, skyBot: 0xff7e40, cloud: 0xffb380, water: 0x06425e, amb: 0xff8855, sunCol: 0xff5500 }, // Sunrise
+                    { t: 12, skyTop: 0x1e60d0, skyBot: 0x87ceeb, cloud: 0xffffff, water: 0x0b8dbd, amb: 0xffffff, sunCol: 0xffffff }, // Noon
+                    { t: 18, skyTop: 0x4a2559, skyBot: 0xff4500, cloud: 0xff884d, water: 0x06425e, amb: 0xff5533, sunCol: 0xff2200 }, // Sunset
+                    { t: 24, skyTop: 0x02040B, skyBot: 0x0a1835, cloud: 0x112233, water: 0x02182b, amb: 0x162544, sunCol: 0xffffff }  // Midnight
                 ];
                 this.c1 = new THREE.Color(); this.c2 = new THREE.Color();
             },
@@ -304,13 +347,24 @@
                 }
                 const alpha = (t - start.t) / (end.t - start.t);
 
+                const skyMat = this.dynamicSky.getObject3D('mesh')?.material;
+
                 if(isStorm) {
-                    const skyMat = this.sky.getObject3D('mesh')?.material; if(skyMat) skyMat.color.setHex(0x182026);
+                    if(skyMat) {
+                        skyMat.uniforms.topColor.value.setHex(0x1a2026);
+                        skyMat.uniforms.bottomColor.value.setHex(0x2b343b);
+                        skyMat.uniforms.cloudColor.value.setHex(0x111518);
+                        skyMat.uniforms.cloudDensity.value = 0.7; // Heavy dark storm clouds
+                    }
                     const ambL = this.ambientLight.getObject3D('light'); if(ambL) ambL.color.setHex(0x3a4b5c);
                     const waterMat = this.water.components['realistic-water']?.material; if(waterMat) waterMat.color.setHex(0x01121c);
                 } else {
-                    const skyMat = this.sky.getObject3D('mesh')?.material;
-                    if(skyMat) { this.c1.setHex(start.sky); this.c2.setHex(end.sky); skyMat.color.copy(this.c1.lerp(this.c2, alpha)); }
+                    if(skyMat) {
+                        this.c1.setHex(start.skyTop); this.c2.setHex(end.skyTop); skyMat.uniforms.topColor.value.copy(this.c1.lerp(this.c2, alpha));
+                        this.c1.setHex(start.skyBot); this.c2.setHex(end.skyBot); skyMat.uniforms.bottomColor.value.copy(this.c1.lerp(this.c2, alpha));
+                        this.c1.setHex(start.cloud); this.c2.setHex(end.cloud); skyMat.uniforms.cloudColor.value.copy(this.c1.lerp(this.c2, alpha));
+                        skyMat.uniforms.cloudDensity.value = 0.35; // Light fluffy clouds
+                    }
                     
                     const ambL = this.ambientLight.getObject3D('light');
                     if(ambL) { this.c1.setHex(start.amb); this.c2.setHex(end.amb); ambL.color.copy(this.c1.lerp(this.c2, alpha)); }
@@ -372,7 +426,7 @@
         </div>
     </div>
 
-    <!-- Smooth Clock & UI Logic Script -->
+    <!-- Smooth Clock UI Logic -->
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             const timeIcon = document.getElementById('timeIcon'); const timeMenu = document.getElementById('timeMenu');
@@ -382,15 +436,10 @@
             const pToggle = document.getElementById('period-toggle'); const timePeriod = document.getElementById('timePeriod');
             const weather = document.getElementById('weatherSelect'); const scene = document.querySelector('a-scene');
 
-            // Clock Engine Variables
-            let totalMinutes = 1200; // 20:00 (8:00 PM) default
+            let totalMinutes = 1200; 
             let targetMinutes = 1200;
-            let isDragging = false; 
-            let activeHand = null; 
-            let lastAngle = 0;
-            const MAX_SWEEP_SPEED = 5.0; // Fast enough for satisfying 12h leaps
-            const MIN_SWEEP_SPEED = 0.05;
-            const EASING_FACTOR = 0.1;
+            let isDragging = false; let activeHand = null; let lastAngle = 0;
+            const MAX_SWEEP_SPEED = 5.0; const MIN_SWEEP_SPEED = 0.05; const EASING_FACTOR = 0.1;
 
             timeIcon.addEventListener('click', () => timeMenu.classList.add('active'));
             closeBtn.addEventListener('click', () => timeMenu.classList.remove('active'));
@@ -399,11 +448,8 @@
                 if (!timeMenu.contains(e.target) && !timeIcon.contains(e.target)) timeMenu.classList.remove('active');
             });
 
-            // Stop inputs from triggering clock drag
-            hIn.addEventListener('mousedown', e => e.stopPropagation());
-            hIn.addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
-            mIn.addEventListener('mousedown', e => e.stopPropagation());
-            mIn.addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
+            hIn.addEventListener('mousedown', e => e.stopPropagation()); hIn.addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
+            mIn.addEventListener('mousedown', e => e.stopPropagation()); mIn.addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
 
             function initFace() {
                 const marks = document.getElementById('markings'); const n12 = document.getElementById('numbers-12');
@@ -432,7 +478,6 @@
                 mGrp.setAttribute("transform", `rotate(${mRot} 250 250)`);
 
                 const norm = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
-
                 if (document.activeElement !== hIn && document.activeElement !== mIn) {
                     let hh = Math.floor(norm / 60); let mm = Math.floor(norm % 60);
                     pToggle.innerText = hh >= 12 ? "PM" : "AM";
@@ -450,40 +495,26 @@
                 scene.setAttribute('environment-director', `time: ${currentTime24}; weather: ${weather.value}`);
             }
 
-            // Handle Digital Input -> Sweep to Target Time
             function handleDigital() {
-                let h = parseInt(hIn.value) || 12;
-                let m = parseInt(mIn.value) || 0;
-                let period = pToggle.innerText;
-
-                h = Math.max(1, Math.min(12, h));
-                m = Math.max(0, Math.min(59, m));
-                hIn.value = String(h).padStart(2, '0');
-                mIn.value = String(m).padStart(2, '0');
+                let h = parseInt(hIn.value) || 12; let m = parseInt(mIn.value) || 0; let period = pToggle.innerText;
+                h = Math.max(1, Math.min(12, h)); m = Math.max(0, Math.min(59, m));
+                hIn.value = String(h).padStart(2, '0'); mIn.value = String(m).padStart(2, '0');
 
                 let targetMinsOfDay = (h % 12) * 60 + m;
                 if (period === "PM") targetMinsOfDay += 720;
 
                 let currentMinsNormalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
-                
-                // Always move forward (clockwise sweep)
                 let diff = targetMinsOfDay - currentMinsNormalized;
                 if (diff < 0) diff += 1440; 
                 if (diff === 0) return;
-
                 targetMinutes = totalMinutes + diff;
             }
 
-            hIn.addEventListener('blur', handleDigital);
-            mIn.addEventListener('blur', handleDigital);
+            hIn.addEventListener('blur', handleDigital); mIn.addEventListener('blur', handleDigital);
             hIn.addEventListener('keydown', e => e.key === 'Enter' && (hIn.blur(), handleDigital()));
             mIn.addEventListener('keydown', e => e.key === 'Enter' && (mIn.blur(), handleDigital()));
-            pToggle.addEventListener('click', () => {
-                pToggle.innerText = pToggle.innerText === "AM" ? "PM" : "AM";
-                handleDigital();
-            });
+            pToggle.addEventListener('click', () => { pToggle.innerText = pToggle.innerText === "AM" ? "PM" : "AM"; handleDigital(); });
 
-            // Hand Dragging Logic
             function getAngle(x, y) {
                 const rect = svg.getBoundingClientRect(); const cx = rect.left + rect.width / 2; const cy = rect.top + rect.height / 2;
                 return Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90;
@@ -512,23 +543,16 @@
             window.addEventListener('touchstart', onStart, {passive: false}); window.addEventListener('touchmove', onMove, {passive: false}); window.addEventListener('touchend', onEnd);
             weather.addEventListener('change', () => updateUI());
 
-            // Render UI Loop for smooth sweep animations
             function uiLoop() {
                 if (!isDragging && Math.abs(targetMinutes - totalMinutes) > 0.01) {
-                    let diff = targetMinutes - totalMinutes;
-                    let step = diff * EASING_FACTOR;
-                    
+                    let diff = targetMinutes - totalMinutes; let step = diff * EASING_FACTOR;
                     if (Math.abs(step) > MAX_SWEEP_SPEED) step = MAX_SWEEP_SPEED * Math.sign(step);
                     if (Math.abs(step) < MIN_SWEEP_SPEED) step = MIN_SWEEP_SPEED * Math.sign(step);
-                    
-                    if (Math.abs(diff) < Math.abs(step)) totalMinutes = targetMinutes;
-                    else totalMinutes += step;
-                    
+                    if (Math.abs(diff) < Math.abs(step)) totalMinutes = targetMinutes; else totalMinutes += step;
                     updateUI();
                 }
                 requestAnimationFrame(uiLoop);
             }
-
             initFace(); updateUI(); uiLoop();
         });
     </script>
@@ -540,12 +564,14 @@
             <a-asset-item id="oak-tree" src="models/OakTree.gltf"></a-asset-item>
             <a-asset-item id="pine-tree" src="models/PineTree.gltf"></a-asset-item>
             <a-asset-item id="elm-tree" src="models/ElmTree.gltf"></a-asset-item>
-            <a-asset-item id="pagoda" src="../A-Frame-Examples/models/pagoda.glb"></a-asset-item>
-            <a-asset-item id="water" src="../A-Frame-Examples/models/water.glb"></a-asset-item>
+            <a-asset-item id="pagoda" src="models/pagoda.glb"></a-asset-item>
+            <a-asset-item id="water" src="models/water.glb"></a-asset-item>
             <a-asset-item id="villa-interior" src="models/home.glb"></a-asset-item>
         </a-assets>
 
-        <a-sky id="night-sky" color="#02040B"></a-sky>
+        <!-- THE PROCEDURAL SKY -->
+        <a-entity id="dynamic-sky" dynamic-sky=""></a-entity>
+
         <a-entity id="ambient-light" light="type: ambient; color: #162544; intensity: 0.6"></a-entity>
         <a-entity id="lightning-strike" light="type: directional; intensity: 0; color: #ccffff; castShadow: false" position="10 20 -10"></a-entity>
         
