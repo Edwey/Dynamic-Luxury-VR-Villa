@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Dynamic Luxury VR Villa</title>
+    <meta name="description" content="Luxury VR Villa Experience with Dynamic Weather">
+    
+    <!-- A-Frame Library -->
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    
+    <style>
+        body { margin: 0; font-family: Arial, sans-serif; overflow: hidden; user-select: none; }
+        
+        /* Time Icon */
+        .time-icon { position: absolute; top: 20px; right: 20px; width: 50px; height: 50px; background: rgba(10, 15, 30, 0.7); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 50%; border: 2px solid #00f7ff; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10000; transition: all 0.3s ease; box-shadow: 0 0 20px rgba(0, 247, 255, 0.3); }
+        .time-icon:hover { transform: scale(1.1); background: rgba(0, 247, 255, 0.2); }
+        .time-icon svg { width: 30px; height: 30px; fill: #00f7ff; }
+        
+        /* Time Menu Popup */
+        .time-menu { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(10, 15, 30, 0.95); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 30px; border-radius: 20px; border: 2px solid #00f7ff; z-index: 10001; display: none; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.8); min-width: 400px; }
+        .time-menu.active { display: block; }
+        .time-menu-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .time-menu-title { color: #00f7ff; font-size: 1.5rem; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; }
+        .close-btn { width: 30px; height: 30px; background: transparent; border: 2px solid #ff6b6b; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #ff6b6b; font-size: 18px; transition: all 0.3s ease; }
+        .close-btn:hover { background: #ff6b6b; color: white; transform: rotate(90deg); }
+        
+        /* Clock UI */
+        .clock-container { display: flex; justify-content: space-between; align-items: center; margin: 20px 0; gap: 20px; }
+        .clock-wrapper { position: relative; background: white; padding: 20px; border-radius: 50%; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+        .clock-svg { width: 250px; height: 250px; overflow: visible; }
+        .digital-ui { flex: 1; background: rgba(30, 41, 59, 0.9); padding: 15px 20px; border-radius: 15px; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); border: 1px solid rgba(51, 65, 85, 0.8); }
+        .digital-ui input { background: rgba(255,255,255,0.05); border: 1px solid rgba(71, 85, 105, 0.8); color: white; font-family: 'JetBrains Mono', monospace; font-size: 2rem; width: 60px; text-align: center; border-radius: 8px; outline: none; user-select: text; }
+        .digital-ui input:focus { border-color: #00f7ff; background: rgba(0, 247, 255, 0.1); }
+        .ampm-toggle { font-weight: 800; color: #00f7ff; cursor: pointer; padding: 10px; border-radius: 8px; transition: all 0.2s; font-size: 1rem; }
+        .ampm-toggle:hover { background: rgba(0, 247, 255, 0.2); }
+        .hand { cursor: grab; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
+        .hand:active { cursor: grabbing; }
+        .time-period { font-size: 14px; color: #b3c2d1; margin-top: 15px; text-transform: uppercase; text-align: center; font-weight: bold; }
+        
+        /* Weather Section */
+        .weather-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+        .weather-label { font-size: 13px; font-weight: bold; margin-bottom: 10px; display: block; color: #b3c2d1; text-transform: uppercase; letter-spacing: 1px; }
+        .weather-select { width: 100%; padding: 10px; background: rgba(0,0,0,0.6); color: white; border: 1px solid #00f7ff; border-radius: 5px; cursor: pointer; outline: none; font-size: 15px; }
+    </style>
+
+    <!-- CORE PERFORMANCE SCRIPTS -->
+    <script>
+        const isMobile = window.matchMedia('(max-device-width: 768px)').matches;
+
+        // OPTIMIZED MILKY WAY
+        AFRAME.registerComponent('milky-way', {
+            init: function () {
+                const starCount = isMobile ? 150 : 300;
+                const geometry = new THREE.BufferGeometry();
+                const positions = new Float32Array(starCount * 3);
+                for (let i = 0; i < starCount; i++) {
+                    const r = 180 + Math.random() * 20;
+                    const u = Math.random(); const v = Math.random(); let theta, phi;
+                    if (Math.random() > 0.3) { theta = u * Math.PI * 2; phi = Math.PI / 2 + (v - 0.5) * 0.5; } 
+                    else { theta = u * Math.PI * 2; phi = Math.acos(2 * v - 1); }
+                    positions[i*3] = r * Math.sin(phi) * Math.cos(theta);
+                    positions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+                    positions[i*3+2] = r * Math.cos(phi);
+                }
+                geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const material = new THREE.PointsMaterial({color: 0xFFFFFF, size: 0.8, sizeAttenuation: true, transparent: true, opacity: 0.8});
+                this.mesh = new THREE.Points(geometry, material);
+                this.el.setObject3D('mesh', this.mesh);
+            }
+        });
+
+        // OPTIMIZED PHYSICAL WATER
+        AFRAME.registerComponent('realistic-water', {
+            schema: { color: {type: 'color', default: '#043454'}, targetWaveIntensity: {type: 'number', default: 1} },
+            init: function () {
+                this.currentIntensity = 1;
+                const detail = isMobile ? 35 : 75; 
+                const textureLoader = new THREE.TextureLoader();
+                const normalMap = textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/waternormals.jpg');
+                normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping; normalMap.repeat.set(4, 4);
+
+                this.material = new THREE.MeshPhysicalMaterial({
+                    color: new THREE.Color(this.data.color), transparent: true, transmission: 0.9, opacity: 1.0, ior: 1.33,            
+                    roughness: 0.05, metalness: 0.2, clearcoat: 0.8, normalMap: normalMap, side: THREE.DoubleSide
+                });
+
+                const geometry = new THREE.PlaneGeometry(10, 6, detail, detail/2);
+                this.mesh = new THREE.Mesh(geometry, this.material);
+                this.el.setObject3D('mesh', this.mesh);
+                this.lastUpdate = 0;
+            },
+            tick: function (time, dt) {
+                if (!this.mesh) return;
+                this.lastUpdate += dt; if (this.lastUpdate < 30) return; 
+                this.lastUpdate = 0;
+                
+                this.currentIntensity += (this.data.targetWaveIntensity - this.currentIntensity) * 0.1;
+                const positions = this.mesh.geometry.attributes.position.array;
+                const t = time / 1000; const w = this.currentIntensity;
+
+                for (let i = 0; i < positions.length; i += 3) {
+                    const x = positions[i]; const y = positions[i + 1];
+                    positions[i + 2] = Math.sin(x*1.5 + t*1.5)*(0.02*w) + Math.cos(y*2 + t*1.2)*(0.02*w);
+                }
+                this.mesh.geometry.attributes.position.needsUpdate = true;
+                this.mesh.geometry.computeVertexNormals();
+
+                if (this.material.normalMap) {
+                    this.material.normalMap.offset.x = (t * 0.015 * w) % 1;
+                    this.material.normalMap.offset.y = (t * 0.015 * w) % 1;
+                }
+            }
+        });
+
+        // OPTIMIZED RAIN 
+        AFRAME.registerComponent('realistic-rain', {
+            schema: { active: {default: false} },
+            init: function() {
+                this.count = isMobile ? 1200 : 3000;
+                const geometry = new THREE.BufferGeometry();
+                this.positions = new Float32Array(this.count * 6);
+                this.velocities = new Float32Array(this.count);
+                for(let i=0; i<this.count; i++) {
+                    const x = (Math.random() - 0.5) * 40; const y = Math.random() * 20; const z = (Math.random() - 0.5) * 40;
+                    this.positions[i*6]=x; this.positions[i*6+1]=y; this.positions[i*6+2]=z;
+                    this.positions[i*6+3]=x; this.positions[i*6+4]=y-0.4; this.positions[i*6+5]=z;
+                    this.velocities[i] = 15 + Math.random() * 10;
+                }
+                geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+                const material = new THREE.LineBasicMaterial({color: 0xaaccff, transparent: true, opacity: 0.2});
+                this.mesh = new THREE.LineSegments(geometry, material);
+                this.el.setObject3D('mesh', this.mesh);
+            },
+            tick: function(t, dt) {
+                if(!this.data.active) { this.mesh.visible = false; return; }
+                this.mesh.visible = true;
+                const pos = this.mesh.geometry.attributes.position.array;
+                for(let i=0; i<this.count; i++) {
+                    const fall = this.velocities[i] * (dt/1000);
+                    pos[i*6+1] -= fall; pos[i*6+4] -= fall;
+                    if(pos[i*6+4] < -1) { pos[i*6+1] = 15 + Math.random() * 5; pos[i*6+4] = pos[i*6+1] - 0.4; }
+                }
+                this.mesh.geometry.attributes.position.needsUpdate = true;
+            }
+        });
+
+        // EXTREME OPTIMIZATION: RAW THREE.JS FRONDS
+        AFRAME.registerComponent('botanical-frond', {
+            schema: { length: {type: 'number', default: 5.5}, leaflets: {type: 'number', default: 50}, droop: {type: 'number', default: 1.8}, isDead: {type: 'boolean', default: false} },
+            init: function () {
+                const data = this.data; 
+                const rachisSegments = isMobile ? 4 : 8;
+                const leafletCount = isMobile ? 15 : data.leaflets; 
+                
+                const group = new THREE.Group();
+                const stemMat = new THREE.MeshStandardMaterial({color: data.isDead ? 0x6b4423 : 0x7CB342, roughness: 0.9});
+                const leafMat = new THREE.MeshStandardMaterial({color: data.isDead ? 0x8b6508 : 0x2E7D32, roughness: 0.5, side: THREE.DoubleSide});
+                const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 5); 
+                const planeGeo = new THREE.PlaneGeometry(1, 1);
+
+                function getRachisPos(t) { return { y: t * data.length, z: -Math.pow(t, 2) * data.droop }; }
+                
+                for (let i = 0; i < rachisSegments; i++) {
+                    const t = i / (rachisSegments - 1); const pos = getRachisPos(t);
+                    const radius = 0.06 * (1 - t * 0.85); const height = (data.length / rachisSegments) + 0.1;
+                    const stem = new THREE.Mesh(cylGeo, stemMat);
+                    stem.scale.set(radius, height, radius); stem.position.set(0, pos.y, pos.z);
+                    stem.rotation.x = Math.atan(-2 * data.droop * t); stem.castShadow = true;
+                    group.add(stem);
+                }
+
+                for (let i = 0; i < leafletCount; i++) {
+                    const t = i / (leafletCount - 1); if (t < 0.05) continue; 
+                    const pos = getRachisPos(t); 
+                    const leafletLength = Math.sin(t * Math.PI) * (data.isDead ? 0.8 : 1.3); 
+                    const leafletWidth = (0.04 + Math.sin(t * Math.PI) * 0.03); 
+                    const rachisRadius = 0.06 * (1 - t * 0.85);
+                    
+                    [-1, 1].forEach(side => {
+                        for (let j = 0; j < 2; j++) {
+                            const leaf = new THREE.Mesh(planeGeo, leafMat);
+                            leaf.scale.set(leafletLength, leafletWidth / 2, 1);
+                            leaf.position.set(rachisRadius * side + (leafletLength / 2) * side, pos.y, pos.z);
+                            leaf.rotation.set((side * (10 + (1-t) * 20)) * (Math.PI/180), side * 35 * (Math.PI/180), (j === 0 ? 15 : -15) * (Math.PI/180));
+                            leaf.castShadow = true;
+                            group.add(leaf);
+                        }
+                    });
+                }
+                
+                this.el.setObject3D('mesh', group);
+                if (!data.isDead) {
+                    const startRot = this.el.getAttribute('rotation') || {x:0, y:0, z:0};
+                    this.el.setAttribute('animation', `property: rotation; from: ${startRot.x - 2} ${startRot.y} ${startRot.z - 1}; to: ${startRot.x + 2} ${startRot.y} ${startRot.z + 1}; dur: ${3500 + Math.random()*1500}; dir: alternate; loop: true; easing: easeInOutSine`);
+                }
+            }
+        });
+
+        // OPTIMIZED GPU FIREFLIES
+        AFRAME.registerComponent('firefly-swarm', {
+            schema: { count: {default: 30}, spread: {default: 8}, color: {default: '#ADFF2F'} },
+            init: function() {
+                this.count = isMobile ? 12 : this.data.count;
+                const geom = new THREE.BufferGeometry();
+                this.pos = new Float32Array(this.count * 3);
+                this.origins = new Float32Array(this.count * 3);
+                this.offsets = new Float32Array(this.count);
+                for(let i=0; i<this.count; i++) {
+                    let x = (Math.random() - 0.5) * this.data.spread; let y = Math.random() * 3 + 0.5; let z = (Math.random() - 0.5) * this.data.spread;
+                    this.pos[i*3]=x; this.pos[i*3+1]=y; this.pos[i*3+2]=z;
+                    this.origins[i*3]=x; this.origins[i*3+1]=y; this.origins[i*3+2]=z;
+                    this.offsets[i] = Math.random() * 100;
+                }
+                geom.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+                const mat = new THREE.PointsMaterial({color: new THREE.Color(this.data.color), size: 0.1, transparent: true, blending: THREE.AdditiveBlending});
+                this.mesh = new THREE.Points(geom, mat);
+                this.el.setObject3D('mesh', this.mesh);
+            },
+            tick: function(time) {
+                if(!this.el.getAttribute('visible')) return;
+                const t = time / 1000;
+                for(let i=0; i<this.count; i++) {
+                    this.pos[i*3] = this.origins[i*3] + Math.sin(t + this.offsets[i]) * 1.5;
+                    this.pos[i*3+1] = this.origins[i*3+1] + Math.cos(t*0.8 + this.offsets[i]) * 0.5;
+                    this.pos[i*3+2] = this.origins[i*3+2] + Math.sin(t*1.2 + this.offsets[i]) * 1.5;
+                }
+                this.mesh.geometry.attributes.position.needsUpdate = true;
+            }
+        });
+
+        // OPTIMIZED STRING LIGHTS
+        AFRAME.registerComponent('string-lights', {
+            schema: { radius: {default: 0.15}, height: {default: 4}, count: {default: 25}, color: {default: '#FFD700'} },
+            init: function() {
+                const geom = new THREE.BufferGeometry();
+                const pos = new Float32Array(this.data.count * 3);
+                for(let i=0; i<this.data.count; i++) {
+                    let t = i / (this.data.count - 1); let y = (t * this.data.height) - (this.data.height/2);
+                    let angle = t * Math.PI * 8; let x = Math.cos(angle) * this.data.radius; let z = Math.sin(angle) * this.data.radius;
+                    pos[i*3]=x; pos[i*3+1]=y; pos[i*3+2]=z;
+                }
+                geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                const mat = new THREE.PointsMaterial({color: new THREE.Color(this.data.color), size: 0.15, transparent: true, blending: THREE.AdditiveBlending});
+                this.mesh = new THREE.Points(geom, mat);
+                this.el.setObject3D('mesh', this.mesh);
+            }
+        });
+
+        // ENVIRONMENT DIRECTOR
+        AFRAME.registerComponent('environment-director', {
+            schema: { time: {type: 'number', default: 20}, weather: {type: 'string', default: 'clear'} },
+            init: function() {
+                this.scene = document.querySelector('a-scene'); this.sky = document.querySelector('a-sky');
+                this.water = document.getElementById('water-surface'); this.ambientLight = document.getElementById('ambient-light');
+                this.sun = document.getElementById('sun-rig'); this.sunLight = document.getElementById('sun-light');
+                this.moon = document.getElementById('moon-rig'); this.moonLight = document.getElementById('moon-light');
+                this.rain = document.getElementById('rain-entity'); this.lightning = document.getElementById('lightning-strike');
+                this.nightElements = document.querySelectorAll('.night-only');
+
+                this.phases =[
+                    { t: 0,  sky: 0x02040B, water: 0x02182b, amb: 0x162544, sunCol: 0xffffff },
+                    { t: 6,  sky: 0xff6b3b, water: 0x06425e, amb: 0xff8855, sunCol: 0xff5500 },
+                    { t: 12, sky: 0x4aaee6, water: 0x0b8dbd, amb: 0xffffff, sunCol: 0xffffff },
+                    { t: 18, sky: 0x962b4c, water: 0x06425e, amb: 0xff5533, sunCol: 0xff2200 },
+                    { t: 24, sky: 0x02040B, water: 0x02182b, amb: 0x162544, sunCol: 0xffffff }
+                ];
+                this.c1 = new THREE.Color(); this.c2 = new THREE.Color();
+            },
+            tick: function() {
+                if (this.data.weather === 'rain') {
+                    if (Math.random() < 0.003) this.lightning.getObject3D('light').intensity = 5 + Math.random() * 5; 
+                    else {
+                        const l = this.lightning.getObject3D('light');
+                        if (l && l.intensity > 0) l.intensity = Math.max(0, l.intensity - 0.3);
+                    }
+                } else if(this.lightning.getObject3D('light')) {
+                    this.lightning.getObject3D('light').intensity = 0;
+                }
+            },
+            update: function() {
+                const t = this.data.time; const isStorm = this.data.weather === 'rain';
+                this.rain.setAttribute('realistic-rain', 'active', isStorm);
+                this.water.setAttribute('realistic-water', 'targetWaveIntensity', isStorm ? 3.0 : 1.0);
+                this.scene.setAttribute('fog', isStorm ? 'type: exponential; color: #232d36; density: 0.025' : 'type: exponential; density: 0');
+
+                const radius = 60;
+                const sunAngle = ((t - 6) / 24) * Math.PI * 2; const moonAngle = ((t - 18) / 24) * Math.PI * 2;
+                const sunY = Math.sin(sunAngle) * radius;
+                
+                this.sun.setAttribute('position', `${-Math.cos(sunAngle)*radius} ${sunY} -40`);
+                this.moon.setAttribute('position', `${-Math.cos(moonAngle)*radius} ${Math.sin(moonAngle)*radius} -40`);
+
+                const sunL = this.sunLight.getObject3D('light');
+                const moonL = this.moonLight.getObject3D('light');
+                if(sunL) sunL.intensity = isStorm ? 0 : Math.max(0, Math.min(1, sunY / 10)) * 1.8;
+                if(moonL) moonL.intensity = isStorm ? 0 : Math.max(0, Math.sin(moonAngle)) * 1.2;
+
+                const isDark = sunY <= 5 || isStorm;
+                this.nightElements.forEach(el => el.setAttribute('visible', isDark));
+
+                let start = this.phases[0], end = this.phases[1];
+                for(let i=0; i<this.phases.length-1; i++) {
+                    if(t >= this.phases[i].t && t <= this.phases[i+1].t) { start = this.phases[i]; end = this.phases[i+1]; break; }
+                }
+                const alpha = (t - start.t) / (end.t - start.t);
+
+                if(isStorm) {
+                    const skyMat = this.sky.getObject3D('mesh')?.material; if(skyMat) skyMat.color.setHex(0x182026);
+                    const ambL = this.ambientLight.getObject3D('light'); if(ambL) ambL.color.setHex(0x3a4b5c);
+                    const waterMat = this.water.components['realistic-water']?.material; if(waterMat) waterMat.color.setHex(0x01121c);
+                } else {
+                    const skyMat = this.sky.getObject3D('mesh')?.material;
+                    if(skyMat) { this.c1.setHex(start.sky); this.c2.setHex(end.sky); skyMat.color.copy(this.c1.lerp(this.c2, alpha)); }
+                    
+                    const ambL = this.ambientLight.getObject3D('light');
+                    if(ambL) { this.c1.setHex(start.amb); this.c2.setHex(end.amb); ambL.color.copy(this.c1.lerp(this.c2, alpha)); }
+                    
+                    const waterMat = this.water.components['realistic-water']?.material;
+                    if(waterMat) { this.c1.setHex(start.water); this.c2.setHex(end.water); waterMat.color.copy(this.c1.lerp(this.c2, alpha)); }
+
+                    if(sunL) { this.c1.setHex(start.sunCol); this.c2.setHex(end.sunCol); sunL.color.copy(this.c1.lerp(this.c2, alpha)); }
+                    const sunMesh = this.sun.querySelector('a-sphere').getObject3D('mesh');
+                    if(sunMesh) sunMesh.material.emissive.copy(sunL.color);
+                }
+            }
+        });
+    </script>
+</head>
+<body>
+    
+    <!-- Time Icon -->
+    <div class="time-icon" id="timeIcon">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>
+    </div>
+
+    <!-- Time Menu Popup -->
+    <div class="time-menu" id="timeMenu">
+        <div class="time-menu-header">
+            <div class="time-menu-title">Time Control</div>
+            <div class="close-btn" id="closeBtn">×</div>
+        </div>
+        
+        <div class="clock-container">
+            <div class="clock-wrapper">
+                <svg viewBox="0 0 500 500" class="clock-svg" id="main-svg">
+                    <circle cx="250" cy="250" r="240" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2" />
+                    <circle cx="250" cy="250" r="230" fill="none" stroke="#00f7ff" stroke-width="1" stroke-dasharray="2 4" opacity="0.2" />
+                    <g id="markings"></g><g id="numbers-12"></g>
+                    <g id="hour-hand-grp" class="hand"><rect x="244" y="100" width="12" height="150" rx="6" fill="#1e293b" /></g>
+                    <g id="min-hand-grp" class="hand"><rect x="246" y="40" width="8" height="210" rx="4" fill="#475569" /></g>
+                    <circle cx="250" cy="250" r="10" fill="#1e293b" stroke="white" stroke-width="2" />
+                    <circle cx="250" cy="250" r="4" fill="#00f7ff" />
+                </svg>
+            </div>
+            
+            <div class="digital-ui">
+                <input type="text" id="h-in" maxlength="2" value="08">
+                <span style="font-size: 2rem; color: rgba(255,255,255,0.5);">:</span>
+                <input type="text" id="m-in" maxlength="2" value="00">
+                <div class="ampm-toggle" id="period-toggle">PM</div>
+            </div>
+        </div>
+        
+        <div class="time-period" id="timePeriod">Night</div>
+        
+        <div class="weather-section">
+            <label class="weather-label" for="weatherSelect">Weather System:</label>
+            <select id="weatherSelect" class="weather-select">
+                <option value="clear">Clear Skies</option>
+                <option value="rain">Violent Thunderstorm</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Smooth Clock & UI Logic Script -->
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const timeIcon = document.getElementById('timeIcon'); const timeMenu = document.getElementById('timeMenu');
+            const closeBtn = document.getElementById('closeBtn'); const svg = document.getElementById('main-svg');
+            const hGrp = document.getElementById('hour-hand-grp'); const mGrp = document.getElementById('min-hand-grp');
+            const hIn = document.getElementById('h-in'); const mIn = document.getElementById('m-in');
+            const pToggle = document.getElementById('period-toggle'); const timePeriod = document.getElementById('timePeriod');
+            const weather = document.getElementById('weatherSelect'); const scene = document.querySelector('a-scene');
+
+            // Clock Engine Variables
+            let totalMinutes = 1200; // 20:00 (8:00 PM) default
+            let targetMinutes = 1200;
+            let isDragging = false; 
+            let activeHand = null; 
+            let lastAngle = 0;
+            const MAX_SWEEP_SPEED = 5.0; // Fast enough for satisfying 12h leaps
+            const MIN_SWEEP_SPEED = 0.05;
+            const EASING_FACTOR = 0.1;
+
+            timeIcon.addEventListener('click', () => timeMenu.classList.add('active'));
+            closeBtn.addEventListener('click', () => timeMenu.classList.remove('active'));
+            
+            document.addEventListener('click', (e) => {
+                if (!timeMenu.contains(e.target) && !timeIcon.contains(e.target)) timeMenu.classList.remove('active');
+            });
+
+            // Stop inputs from triggering clock drag
+            hIn.addEventListener('mousedown', e => e.stopPropagation());
+            hIn.addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
+            mIn.addEventListener('mousedown', e => e.stopPropagation());
+            mIn.addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
+
+            function initFace() {
+                const marks = document.getElementById('markings'); const n12 = document.getElementById('numbers-12');
+                for (let i = 0; i < 60; i++) {
+                    const angle = i * 6; const isMajor = i % 5 === 0;
+                    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                    const r2 = isMajor ? 210 : 222;
+                    line.setAttribute("x1", 250 + Math.sin(angle * Math.PI/180) * 230); line.setAttribute("y1", 250 - Math.cos(angle * Math.PI/180) * 230);
+                    line.setAttribute("x2", 250 + Math.sin(angle * Math.PI/180) * r2); line.setAttribute("y2", 250 - Math.cos(angle * Math.PI/180) * r2);
+                    line.setAttribute("stroke", isMajor ? "#1e293b" : "#cbd5e1"); line.setAttribute("stroke-width", isMajor ? "3" : "1.5");
+                    marks.appendChild(line);
+                    if (isMajor) {
+                        const val = i === 0 ? 12 : i / 5; const rad = angle * Math.PI/180;
+                        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                        text.setAttribute("x", 250 + Math.sin(rad) * 170); text.setAttribute("y", 250 - Math.cos(rad) * 170);
+                        text.setAttribute("fill", "#1e293b"); text.setAttribute("font-size", "1.4rem");
+                        text.setAttribute("text-anchor", "middle"); text.setAttribute("dominant-baseline", "central");
+                        text.textContent = val; n12.appendChild(text);
+                    }
+                }
+            }
+
+            function updateUI() {
+                const hRot = (totalMinutes / 60) * 30; const mRot = totalMinutes * 6;
+                hGrp.setAttribute("transform", `rotate(${hRot} 250 250)`);
+                mGrp.setAttribute("transform", `rotate(${mRot} 250 250)`);
+
+                const norm = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+
+                if (document.activeElement !== hIn && document.activeElement !== mIn) {
+                    let hh = Math.floor(norm / 60); let mm = Math.floor(norm % 60);
+                    pToggle.innerText = hh >= 12 ? "PM" : "AM";
+                    hIn.value = String(hh % 12 || 12).padStart(2, '0'); mIn.value = String(mm).padStart(2, '0');
+                }
+
+                const currentTime24 = norm / 60;
+                let timeName = "";
+                if (currentTime24 < 4 || currentTime24 > 20) timeName = "Night";
+                else if (currentTime24 >= 4 && currentTime24 < 8) timeName = "Sunrise";
+                else if (currentTime24 >= 8 && currentTime24 < 16) timeName = "Day";
+                else if (currentTime24 >= 16 && currentTime24 <= 20) timeName = "Sunset";
+                timePeriod.textContent = timeName;
+                
+                scene.setAttribute('environment-director', `time: ${currentTime24}; weather: ${weather.value}`);
+            }
+
+            // Handle Digital Input -> Sweep to Target Time
+            function handleDigital() {
+                let h = parseInt(hIn.value) || 12;
+                let m = parseInt(mIn.value) || 0;
+                let period = pToggle.innerText;
+
+                h = Math.max(1, Math.min(12, h));
+                m = Math.max(0, Math.min(59, m));
+                hIn.value = String(h).padStart(2, '0');
+                mIn.value = String(m).padStart(2, '0');
+
+                let targetMinsOfDay = (h % 12) * 60 + m;
+                if (period === "PM") targetMinsOfDay += 720;
+
+                let currentMinsNormalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+                
+                // Always move forward (clockwise sweep)
+                let diff = targetMinsOfDay - currentMinsNormalized;
+                if (diff < 0) diff += 1440; 
+                if (diff === 0) return;
+
+                targetMinutes = totalMinutes + diff;
+            }
+
+            hIn.addEventListener('blur', handleDigital);
+            mIn.addEventListener('blur', handleDigital);
+            hIn.addEventListener('keydown', e => e.key === 'Enter' && (hIn.blur(), handleDigital()));
+            mIn.addEventListener('keydown', e => e.key === 'Enter' && (mIn.blur(), handleDigital()));
+            pToggle.addEventListener('click', () => {
+                pToggle.innerText = pToggle.innerText === "AM" ? "PM" : "AM";
+                handleDigital();
+            });
+
+            // Hand Dragging Logic
+            function getAngle(x, y) {
+                const rect = svg.getBoundingClientRect(); const cx = rect.left + rect.width / 2; const cy = rect.top + rect.height / 2;
+                return Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90;
+            }
+
+            function onStart(e) {
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX; const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                if (hGrp.contains(e.target) || mGrp.contains(e.target)) { 
+                    isDragging = true; activeHand = hGrp.contains(e.target) ? 'h' : 'm'; 
+                    lastAngle = getAngle(clientX, clientY); targetMinutes = totalMinutes; e.preventDefault(); 
+                }
+            }
+
+            function onMove(e) {
+                if (!isDragging) return;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX; const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                const currentAngle = getAngle(clientX, clientY); let delta = currentAngle - lastAngle;
+                if (delta > 180) delta -= 360; if (delta < -180) delta += 360;
+                if (activeHand === 'm') totalMinutes += delta / 6; else totalMinutes += delta / 0.5;
+                targetMinutes = totalMinutes; lastAngle = currentAngle; updateUI();
+            }
+
+            function onEnd() { isDragging = false; activeHand = null; }
+
+            window.addEventListener('mousedown', onStart); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onEnd);
+            window.addEventListener('touchstart', onStart, {passive: false}); window.addEventListener('touchmove', onMove, {passive: false}); window.addEventListener('touchend', onEnd);
+            weather.addEventListener('change', () => updateUI());
+
+            // Render UI Loop for smooth sweep animations
+            function uiLoop() {
+                if (!isDragging && Math.abs(targetMinutes - totalMinutes) > 0.01) {
+                    let diff = targetMinutes - totalMinutes;
+                    let step = diff * EASING_FACTOR;
+                    
+                    if (Math.abs(step) > MAX_SWEEP_SPEED) step = MAX_SWEEP_SPEED * Math.sign(step);
+                    if (Math.abs(step) < MIN_SWEEP_SPEED) step = MIN_SWEEP_SPEED * Math.sign(step);
+                    
+                    if (Math.abs(diff) < Math.abs(step)) totalMinutes = targetMinutes;
+                    else totalMinutes += step;
+                    
+                    updateUI();
+                }
+                requestAnimationFrame(uiLoop);
+            }
+
+            initFace(); updateUI(); uiLoop();
+        });
+    </script>
+
+    <!-- THE SCENE -->
+    <a-scene environment-director="time: 20; weather: clear" renderer="antialias: true; colorManagement: true; exposure: 1.2; toneMapping: ACESFilmic;">
+        
+        <a-assets>
+            <a-asset-item id="oak-tree" src="models/OakTree.gltf"></a-asset-item>
+            <a-asset-item id="pine-tree" src="models/PineTree.gltf"></a-asset-item>
+            <a-asset-item id="elm-tree" src="models/ElmTree.gltf"></a-asset-item>
+            <a-asset-item id="pagoda" src="../A-Frame-Examples/models/pagoda.glb"></a-asset-item>
+            <a-asset-item id="water" src="../A-Frame-Examples/models/water.glb"></a-asset-item>
+            <a-asset-item id="villa-interior" src="models/home.glb"></a-asset-item>
+        </a-assets>
+
+        <a-sky id="night-sky" color="#02040B"></a-sky>
+        <a-entity id="ambient-light" light="type: ambient; color: #162544; intensity: 0.6"></a-entity>
+        <a-entity id="lightning-strike" light="type: directional; intensity: 0; color: #ccffff; castShadow: false" position="10 20 -10"></a-entity>
+        
+        <a-entity id="sun-rig">
+            <a-sphere radius="4" material="color: #ffffff;"></a-sphere>
+            <a-entity id="sun-light" light="type: directional; intensity: 1.8; color: #ffffff; castShadow: true; shadowMapHeight: 1024; shadowMapWidth: 1024; shadowCameraLeft: -30; shadowCameraRight: 30; shadowCameraBottom: -30; shadowCameraTop: 30; target: #pool-pyramid"></a-entity>
+        </a-entity>
+        <a-entity id="moon-rig">
+            <a-sphere radius="4" src="https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/moon_1024.jpg" material="roughness: 1.0"></a-sphere>
+            <a-entity id="moon-light" light="type: directional; intensity: 0; color: #99c2ff; castShadow: true; shadowMapHeight: 1024; shadowMapWidth: 1024; shadowCameraLeft: -30; shadowCameraRight: 30; shadowCameraBottom: -30; shadowCameraTop: 30; target: #pool-pyramid"></a-entity>
+        </a-entity>
+
+        <a-entity id="rain-entity" realistic-rain="active: false"></a-entity>
+        <a-entity class="night-only" milky-way rotation="30 45 20" animation="property: rotation; to: 30 405 20; dur: 350000; loop: true; easing: linear"></a-entity>
+
+        <a-plane id="ground-plane" position="0 -1.0 0" rotation="-90 0 0" width="200" height="200" color="#2E7D32" roughness="1" shadow="receive: true"></a-plane>
+
+        <a-entity id="home-model" gltf-model="#villa-interior" position="-35.20827 2 -33.74927" scale="3 3 3" rotation="0 0 0"></a-entity>
+        
+        <a-entity class="night-only">
+            <a-entity light="type: point; color: #FFD700; intensity: 0.6; distance: 20;" position="-35.20827 6 -33.74927;"></a-entity>
+            <a-entity light="type: point; color: #FFF8DC; intensity: 0.5; distance: 15;" position="-30.20827 4 -33.74927;"></a-entity>
+            <a-entity light="type: point; color: #87CEEB; intensity: 0.4; distance: 10;" position="-40.20827 3 -33.74927;"></a-entity>
+        </a-entity>
+
+        <a-entity class="night-only">
+            <a-entity firefly-swarm="count: 25; spread: 6; color: #ADFF2F" position="0 1 11.97"></a-entity>
+            <a-entity firefly-swarm="count: 20; spread: 12; color: #FFFF99" position="8 1 18"></a-entity>
+            <a-entity firefly-swarm="count: 15; spread: 8; color: #ADFF2F" position="-35.20827 2 -33.74927"></a-entity>
+        </a-entity>
+
+        <a-entity gltf-model="#oak-tree" position="40 0 62.82222" scale="2 2 2" shadow="cast: true"></a-entity>
+        <a-entity gltf-model="#pine-tree" position="-45 0 35" scale="1.8 1.8 1.8" shadow="cast: true"></a-entity>
+        <a-entity gltf-model="#oak-tree" position="45 0 -40" scale="1.9 1.9 1.9" shadow="cast: true"></a-entity>
+        <a-entity gltf-model="#elm-tree" position="55 0 30" scale="2.1 2.1 2.1" shadow="cast: true"></a-entity>
+
+        <a-entity position="8 0 18">
+            <a-cylinder color="#3b2b1a" radius="0.3" height="1.5" position="0 0.75 0" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#372717" radius="0.27" height="1.5" position="0.1 2 0" rotation="0 0 -5" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#332415" radius="0.24" height="1.5" position="0.3 3.2 0" rotation="0 0 -10" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#2e2012" radius="0.21" height="1.5" position="0.6 4.4 0" rotation="0 0 -15" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#7a8b3e" radius="0.19" height="1.0" position="0.9 5.5 0" rotation="0 0 -20" shadow="cast: true"></a-cylinder>
+            <a-entity class="night-only" string-lights="radius: 0.33; height: 1.4; count: 18; color: #FFD700" position="0 0.75 0"></a-entity>
+            <a-entity position="1.1 5.8 0">
+                <a-entity botanical-frond="length: 5.5; droop: 1.8" rotation="-20 0 0"></a-entity>
+                <a-entity botanical-frond="length: 5.2; droop: 1.6" rotation="-15 72 0"></a-entity>
+                <a-entity botanical-frond="length: 5.8; droop: 2.0" rotation="-25 144 0"></a-entity>
+                <a-entity botanical-frond="length: 4.9; droop: 1.5" rotation="-10 216 0"></a-entity>
+                <a-entity botanical-frond="length: 5.4; droop: 1.9" rotation="-18 288 0"></a-entity>
+                <a-entity botanical-frond="length: 4.0; droop: 3.5; isDead: true" rotation="-80 45 0"></a-entity>
+                <a-entity botanical-frond="length: 3.5; droop: 4.0; isDead: true" rotation="-75 200 0"></a-entity>
+            </a-entity>
+        </a-entity>
+
+        <a-entity position="-8 0 18">
+            <a-cylinder color="#3b2b1a" radius="0.3" height="1.5" position="0 0.75 0" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#372717" radius="0.27" height="1.5" position="0.1 2 0" rotation="0 0 -5" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#332415" radius="0.24" height="1.5" position="0.3 3.2 0" rotation="0 0 -10" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#2e2012" radius="0.21" height="1.5" position="0.6 4.4 0" rotation="0 0 -15" shadow="cast: true"></a-cylinder>
+            <a-cylinder color="#7a8b3e" radius="0.19" height="1.0" position="0.9 5.5 0" rotation="0 0 -20" shadow="cast: true"></a-cylinder>
+            <a-entity class="night-only" string-lights="radius: 0.33; height: 1.4; count: 18; color: #FFD700" position="0 0.75 0"></a-entity>
+            <a-entity position="1.1 5.8 0">
+                <a-entity botanical-frond="length: 5.1; droop: 1.7" rotation="-18 0 0"></a-entity>
+                <a-entity botanical-frond="length: 5.6; droop: 1.9" rotation="-22 72 0"></a-entity>
+                <a-entity botanical-frond="length: 4.8; droop: 1.6" rotation="-15 144 0"></a-entity>
+                <a-entity botanical-frond="length: 5.5; droop: 2.1" rotation="-25 216 0"></a-entity>
+                <a-entity botanical-frond="length: 5.0; droop: 1.8" rotation="-18 288 0"></a-entity>
+                <a-entity botanical-frond="length: 3.8; droop: 3.8; isDead: true" rotation="-85 100 0"></a-entity>
+            </a-entity>
+        </a-entity>
+
+        <a-entity id="pool-pyramid" position="0 0.81108 11.96658">
+            <a-entity id="water-surface" rotation="-90 0 0" position="0 -0.1 0" realistic-water=""></a-entity>
+
+            <a-entity class="night-only">
+                <a-entity light="type: point; color: #FFD085; intensity: 0.5; distance: 15;" position="0 3.5 0"></a-entity>
+                <a-entity light="type: spot; color: #FFF5B6; intensity: 1.8; angle: 40; penumbra: 0.5; position: 0 4.5 0; rotation: -90 0 0; castShadow: true;"></a-entity>
+                <a-entity id="underwater-lights">
+                    <a-entity light="type: point; color: #00f7ff; intensity: 2.5; distance: 6; decay: 2" position="2 -0.6 1.5"></a-entity>
+                    <a-entity light="type: point; color: #00f7ff; intensity: 2.5; distance: 6; decay: 2" position="-2 -0.6 1.5"></a-entity>
+                    <a-entity light="type: point; color: #00f7ff; intensity: 2.5; distance: 6; decay: 2" position="2 -0.6 -1.5"></a-entity>
+                    <a-entity light="type: point; color: #00f7ff; intensity: 2.5; distance: 6; decay: 2" position="-2 -0.6 -1.5"></a-entity>
+                </a-entity>
+            </a-entity>
+
+            <a-entity id="rim">
+                <a-box position="0 -0.1 3.25" width="11" height="0.2" depth="0.5" color="#c2c7cc" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.1 -3.25" width="11" height="0.2" depth="0.5" color="#c2c7cc" shadow="cast: true; receive: true"></a-box>
+                <a-box position="5.25 -0.1 0" width="0.5" height="0.2" depth="6" color="#c2c7cc" shadow="cast: true; receive: true"></a-box>
+                <a-box position="-5.25 -0.1 0" width="0.5" height="0.2" depth="6" color="#c2c7cc" shadow="cast: true; receive: true"></a-box>
+            </a-entity>
+
+            <a-entity id="exterior-stairs">
+                <a-box position="0 -0.3 3.75" width="12" height="0.2" depth="0.5" color="#9fa5a9" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.3 -3.75" width="12" height="0.2" depth="0.5" color="#9fa5a9" shadow="cast: true; receive: true"></a-box>
+                <a-box position="5.75 -0.3 0" width="0.5" height="0.2" depth="7" color="#9fa5a9" shadow="cast: true; receive: true"></a-box>
+                <a-box position="-5.75 -0.3 0" width="0.5" height="0.2" depth="7" color="#9fa5a9" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.5 4.25" width="13" height="0.2" depth="0.5" color="#858a8f" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.5 -4.25" width="13" height="0.2" depth="0.5" color="#858a8f" shadow="cast: true; receive: true"></a-box>
+                <a-box position="6.25 -0.5 0" width="0.5" height="0.2" depth="8" color="#858a8f" shadow="cast: true; receive: true"></a-box>
+                <a-box position="-6.25 -0.5 0" width="0.5" height="0.2" depth="8" color="#858a8f" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.7 4.75" width="14" height="0.2" depth="0.5" color="#6d7176" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.7 -4.75" width="14" height="0.2" depth="0.5" color="#6d7176" shadow="cast: true; receive: true"></a-box>
+                <a-box position="6.75 -0.7 0" width="0.5" height="0.2" depth="9" color="#6d7176" shadow="cast: true; receive: true"></a-box>
+                <a-box position="-6.75 -0.7 0" width="0.5" height="0.2" depth="9" color="#6d7176" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.9 5.25" width="15" height="0.2" depth="0.5" color="#55585d" shadow="cast: true; receive: true"></a-box>
+                <a-box position="0 -0.9 -5.25" width="15" height="0.2" depth="0.5" color="#55585d" shadow="cast: true; receive: true"></a-box>
+                <a-box position="7.25 -0.9 0" width="0.5" height="0.2" depth="10" color="#55585d" shadow="cast: true; receive: true"></a-box>
+                <a-box position="-7.25 -0.9 0" width="0.5" height="0.2" depth="10" color="#55585d" shadow="cast: true; receive: true"></a-box>
+            </a-entity>
+
+            <a-entity id="interior-stairs">
+                <a-box position="0 -0.3 2.75" width="10" height="0.2" depth="0.5" color="#0072b5" shadow="receive: true"></a-box>
+                <a-box position="0 -0.3 -2.75" width="10" height="0.2" depth="0.5" color="#0072b5" shadow="receive: true"></a-box>
+                <a-box position="4.75 -0.3 0" width="0.5" height="0.2" depth="5" color="#0072b5" shadow="receive: true"></a-box>
+                <a-box position="-4.75 -0.3 0" width="0.5" height="0.2" depth="5" color="#0072b5" shadow="receive: true"></a-box>
+                <a-box position="0 -0.5 2.25" width="9" height="0.2" depth="0.5" color="#005a8c" shadow="receive: true"></a-box>
+                <a-box position="0 -0.5 -2.25" width="9" height="0.2" depth="0.5" color="#005a8c" shadow="receive: true"></a-box>
+                <a-box position="4.25 -0.5 0" width="0.5" height="0.2" depth="4" color="#005a8c" shadow="receive: true"></a-box>
+                <a-box position="-4.25 -0.5 0" width="0.5" height="0.2" depth="4" color="#005a8c" shadow="receive: true"></a-box>
+                <a-box position="0 -0.7 1.75" width="8" height="0.2" depth="0.5" color="#004670" shadow="receive: true"></a-box>
+                <a-box position="0 -0.7 -1.75" width="8" height="0.2" depth="0.5" color="#004670" shadow="receive: true"></a-box>
+                <a-box position="3.75 -0.7 0" width="0.5" height="0.2" depth="3" color="#004670" shadow="receive: true"></a-box>
+                <a-box position="-3.75 -0.7 0" width="0.5" height="0.2" depth="3" color="#004670" shadow="receive: true"></a-box>
+                <a-box position="0 -0.9 0" width="7" height="0.2" depth="3" color="#003554" material="emissive: #00aaff; emissiveIntensity: 0.3;" shadow="receive: true"></a-box>
+            </a-entity>
+
+            <a-entity position="2 -0.1 0.5" animation="property: position; to: 2 0.02 0.5; dur: 2200; dir: alternate; loop: true; easing: easeInOutSine;" animation__rotate="property: rotation; to: 0 15 0; dur: 8000; dir: alternate; loop: true; easing: easeInOutSine;">
+                <a-torus shadow="cast: true" radius="0.4" radius-tubular="0.12" rotation="90 0 0" color="#ff0077" material="roughness: 0.1; metalness: 0.3;"></a-torus>
+            </a-entity>
+            <a-entity position="-1.5 -0.05 -1" animation="property: position; to: -1.5 0.08 -1; dur: 1700; dir: alternate; loop: true; easing: easeInOutSine;" animation__drift="property: position; from: -1.5 -0.05 -1; to: -1.2 0.08 -1.2; dur: 5000; dir: alternate; loop: true; easing: easeInOutSine;">
+                <a-sphere shadow="cast: true" radius="0.3" color="#ffcc00" material="roughness: 0.1; metalness: 0.3;"></a-sphere>
+            </a-entity>
+        </a-entity>
+        
+        <a-entity id="camera" position="0 1.6 25">
+            <a-camera look-controls wasd-controls="acceleration: 50; fly: true;"></a-camera>
+        </a-entity>
+        <script>
+            document.addEventListener('keydown', function (event) {
+                const camera = document.querySelector('#camera'); const pos = camera.getAttribute('position'); const speed = 0.5;
+                if(event.key.toLowerCase() === 'q') camera.setAttribute('position', {x: pos.x, y: pos.y + speed, z: pos.z});
+                if(event.key.toLowerCase() === 'e') camera.setAttribute('position', {x: pos.x, y: pos.y - speed, z: pos.z});
+            });
+        </script>
+    </a-scene>
+</body>
+</html>
