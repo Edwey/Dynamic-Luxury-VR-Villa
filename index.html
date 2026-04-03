@@ -100,7 +100,7 @@
                     side: THREE.BackSide, depthWrite: false
                 });
 
-                const geometry = new THREE.SphereGeometry(250, 16, 8);
+                const geometry = new THREE.SphereGeometry(200, 12, 6);
                 this.mesh = new THREE.Mesh(geometry, this.material);
                 this.el.setObject3D('mesh', this.mesh);
             },
@@ -109,6 +109,29 @@
             }
         });
 
+        // 🚀 ULTRA FAST LOADING - DISABLE HEAVY FEATURES
+        AFRAME.registerComponent('fast-mode', {
+            init: function() {
+                // Disable expensive features for faster loading
+                if (isMobile || window.performance.now() < 3000) {
+                    // Disable procedural sky on slow devices
+                    const sky = document.getElementById('dynamic-sky');
+                    if (sky) sky.setAttribute('visible', 'false');
+                    
+                    // Use simple colored sky
+                    const simpleSky = document.createElement('a-sky');
+                    simpleSky.setAttribute('color', '#87CEEB');
+                    document.querySelector('a-scene').appendChild(simpleSky);
+                    
+                    // Reduce firefly counts
+                    document.querySelectorAll('[firefly-swarm]').forEach(el => {
+                        const count = parseInt(el.getAttribute('firefly-swarm').split('count:')[1].split(';')[0]);
+                        el.setAttribute('firefly-swarm', `count: ${Math.floor(count/3)}`);
+                    });
+                }
+            }
+        });
+        
         // 🚀 PROGRESSIVE MODEL LOADING SYSTEM
         AFRAME.registerComponent('progressive-model', {
             schema: { 
@@ -139,8 +162,8 @@
                 lowModel.setAttribute('shadow', 'cast: true');
                 this.el.appendChild(lowModel);
                 
-                // Load high quality after 2 seconds
-                setTimeout(() => this.loadHighQuality(), 2000);
+                // Load high quality after 3 seconds (slower for better performance)
+                setTimeout(() => this.loadHighQuality(), 3000);
             },
             
             loadHighQuality: function() {
@@ -656,7 +679,7 @@
     </script>
 
     <!-- THE SCENE -->
-    <a-scene environment-director="time: 20; weather: clear" renderer="antialias: true; colorManagement: true; exposure: 1.2; toneMapping: ACESFilmic;">
+    <a-scene environment-director="time: 20; weather: clear" fast-mode renderer="antialias: true; colorManagement: true; exposure: 1.2; toneMapping: ACESFilmic;">
         
         <a-assets>
             <a-asset-item id="villa-interior" src="models/Home.glb"></a-asset-item>
@@ -671,11 +694,11 @@
         
         <a-entity id="sun-rig" position="0 20 -60">
             <a-sphere radius="6" material="color: #ffffff;"></a-sphere>
-            <a-entity id="sun-light" light="type: directional; intensity: 1.8; color: #ffffff; castShadow: true; shadowMapHeight: 1024; shadowMapWidth: 1024; shadowCameraLeft: -30; shadowCameraRight: 30; shadowCameraBottom: -30; shadowCameraTop: 30; target: #pool-pyramid"></a-entity>
+            <a-entity id="sun-light" light="type: directional; intensity: 1.8; color: #ffffff; castShadow: true; shadowMapHeight: 512; shadowMapWidth: 512; shadowCameraLeft: -20; shadowCameraRight: 20; shadowCameraBottom: -20; shadowCameraTop: 20; target: #pool-pyramid"></a-entity>
         </a-entity>
         <a-entity id="moon-rig" position="0 20 -60">
             <a-sphere radius="6" src="https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/moon_1024.jpg" material="roughness: 1.0"></a-sphere>
-            <a-entity id="moon-light" light="type: directional; intensity: 0; color: #99c2ff; castShadow: true; shadowMapHeight: 1024; shadowMapWidth: 1024; shadowCameraLeft: -30; shadowCameraRight: 30; shadowCameraBottom: -30; shadowCameraTop: 30; target: #pool-pyramid"></a-entity>
+            <a-entity id="moon-light" light="type: directional; intensity: 0; color: #99c2ff; castShadow: true; shadowMapHeight: 512; shadowMapWidth: 512; shadowCameraLeft: -20; shadowCameraRight: 20; shadowCameraBottom: -20; shadowCameraTop: 20; target: #pool-pyramid"></a-entity>
         </a-entity>
 
         <a-entity id="rain-entity" realistic-rain="active: false"></a-entity>
